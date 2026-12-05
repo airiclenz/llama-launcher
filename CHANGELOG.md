@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.11.0
+
 ### Added
 
 - **Splash Profiles can serve a local Model with `--model-dir`.** A Splash Profile whose `extra_args` carry `--model-dir <path>` (or `--model-dir=<path>`) loads its Model from a local GGUF file or GGUF/MLX directory: the launcher skips its Hugging Face install check, requires the path to be absolute or start with `~` and to exist, and accepts a `model` of the form `owner/repo` or `owner/repo:VARIANT`. A missing path is reported by `config validate`. Profiles without `--model-dir` are resolved exactly as before.
