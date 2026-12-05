@@ -198,15 +198,38 @@ func (b *Splash) BinaryInstallHint() string {
 		"MCP-adapter PATH includes the wrapper's directory"
 }
 
-// ResolveModel validates a Splash model ref — a Hugging Face `owner/repo`
-// id — and returns it unchanged once the model is installed in the Hugging
-// Face cache. A model that is not installed is refused with the one-time
-// install command: the launcher never triggers Splash's long download
-// itself. An empty ref resolves to "" without touching the cache. The
-// check reads only the cache and never looks up `splash` on PATH.
-func (b *Splash) ResolveModel(_ *Config, modelRef string, _ []string) (string, error) {
+// splashModelDirFlag names the Splash flag that serves a Model from local
+// disk: a GGUF file or a GGUF/MLX directory, prepared without Hub access.
+const splashModelDirFlag = "--model-dir"
+
+// ResolveModel validates a Splash model ref and returns it unchanged. An
+// empty ref resolves to "" without touching the cache or extraArgs.
+//
+// Without --model-dir in extraArgs (the Profile's extra_args) the ref is a
+// Hugging Face `owner/repo` id, and it resolves only once the model is
+// installed in the Hugging Face cache. A model that is not installed is
+// refused with the one-time install command: the launcher never triggers
+// Splash's long download itself. The check reads only the cache and never
+// looks up `splash` on PATH.
+//
+// With --model-dir (the last occurrence wins, as in Splash's argument parser)
+// the Model lives on local disk and no install check runs: the ref is the
+// name the API reports, `owner/repo` optionally followed by `:VARIANT` as
+// Splash's --model allows, and the path must be absolute or start with `~`
+// and must exist (as a file or a directory). The path is checked, not
+// rewritten: extra_args reach Splash verbatim and Splash expands `~` itself.
+func (b *Splash) ResolveModel(_ *Config, modelRef string, extraArgs []string) (string, error) {
 	if modelRef == "" {
 		return "", nil
+	}
+	if modelDir, ok := flagValue(extraArgs, splashModelDirFlag); ok {
+		if err := validateSplashModelID(b.Name(), modelRef); err != nil {
+			return "", err
+		}
+		if err := checkSplashModelDir(modelDir); err != nil {
+			return "", err
+		}
+		return modelRef, nil
 	}
 	if err := validateHFRepoID(b.Name(), modelRef); err != nil {
 		return "", err
@@ -220,6 +243,83 @@ func (b *Splash) ResolveModel(_ *Config, modelRef string, _ []string) (string, e
 			"`splash serve --model %s` in a terminal", modelRef, hub, modelRef)
 	}
 	return modelRef, nil
+}
+
+// flagValue returns the value of the last occurrence of flag in args, in
+// either the `--flag value` or the `--flag=value` form, and whether flag
+// occurs at all. Unlike lastFlagValue it tells an absent flag from an empty
+// value: a bare flag with nothing after it counts as present with an empty
+// value, as Splash's argument parser refuses it rather than ignoring it.
+func flagValue(args []string, flag string) (string, bool) {
+	value, present := "", false
+	for i, arg := range args {
+		switch {
+		case arg == flag:
+			value, present = "", true
+			if i+1 < len(args) {
+				value = args[i+1]
+			}
+		case strings.HasPrefix(arg, flag+"="):
+			value, present = strings.TrimPrefix(arg, flag+"="), true
+		}
+	}
+	return value, present
+}
+
+// checkSplashModelDir checks the path a Profile hands Splash's --model-dir:
+// it must be absolute or start with `~` (expanded against the home directory
+// for the check only), and it must exist. A missing path is refused with an
+// error that names it and wraps os.ErrNotExist.
+func checkSplashModelDir(path string) error {
+	if path == "" {
+		return fmt.Errorf("splash %s has no path: want an absolute path or one starting with ~", splashModelDirFlag)
+	}
+	if !filepath.IsAbs(path) && !strings.HasPrefix(path, "~") {
+		return fmt.Errorf("splash %s %q must be an absolute path", splashModelDirFlag, path)
+	}
+	if _, err := os.Stat(ExpandTilde(path)); err != nil {
+		return fmt.Errorf("splash %s %q: %w", splashModelDirFlag, path, err)
+	}
+	return nil
+}
+
+// splashMaxVariantLen caps the VARIANT of an owner/repo:VARIANT model ref,
+// mirroring Splash's VARIANT rule (server/serve_options.py).
+const splashMaxVariantLen = 64
+
+// validateSplashModelID checks ref against the model-id grammar Splash's
+// --model accepts (server/serve_options.py split_model_id): an owner/repo id
+// by validateHFRepoID's rule, optionally followed by `:VARIANT`, where
+// VARIANT is 1 to 64 characters from [A-Za-z0-9._-], starts with [A-Za-z0-9]
+// and holds no `..`. The error names serverName.
+func validateSplashModelID(serverName, ref string) error {
+	invalid := fmt.Errorf("invalid %s model %q: want owner/repo or owner/repo:VARIANT", serverName, ref)
+	repoID, variant, hasVariant := strings.Cut(ref, ":")
+	if validateHFRepoID(serverName, repoID) != nil {
+		return invalid
+	}
+	if hasVariant && !isSplashVariant(variant) {
+		return invalid
+	}
+	return nil
+}
+
+// isSplashVariant reports whether variant matches Splash's VARIANT rule:
+// [A-Za-z0-9][A-Za-z0-9._-]{0,63} with no `..`.
+func isSplashVariant(variant string) bool {
+	if variant == "" || len(variant) > splashMaxVariantLen || strings.Contains(variant, "..") {
+		return false
+	}
+	for i := 0; i < len(variant); i++ {
+		c := variant[i]
+		switch {
+		case c >= 'A' && c <= 'Z', c >= 'a' && c <= 'z', c >= '0' && c <= '9':
+		case (c == '.' || c == '_' || c == '-') && i > 0:
+		default:
+			return false
+		}
+	}
+	return true
 }
 
 // splashHubDir returns the Hugging Face hub cache directory the way Splash

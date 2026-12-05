@@ -53,7 +53,10 @@ internal/launcher/server_test.go — fakeExternalBackend, hookStopServer; intern
 - `go test ./internal/launcher/ ./launcher/ -run 'ResolveModel|ResolveProfile|Menu|Reap|Stop'`
 **Commit:** `refactor(launcher): pass a Profile's extra_args to ResolveModel`
 
-## 2. Splash resolves a --model-dir Model without the install check
+## 2. Splash resolves a --model-dir Model without the install check — ✅ DONE (2026-12-05)
+
+NOTES (2026-12-05): `lastFlagValue` keeps its own body rather than delegating to the new `flagValue` helper (the plan made delegation optional): `flagValue` counts a trailing bare `--model-dir` as present with an empty value, so it is refused as an empty path, whereas `lastFlagValue` ignores a trailing bare flag; delegating would have changed `lastFlagValue` for the process-table matching in `splashLoadingPID`.
+NOTES (2026-12-05): An empty `--model-dir` value is refused with `splash --model-dir has no path: want an absolute path or one starting with ~`. The plan fixes the wording only for the relative-path refusal. A `~user/...` path passes the prefix rule but is not expanded by `ExpandTilde`, so it is checked as written.
 
 Depends on item 1.
 

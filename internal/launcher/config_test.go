@@ -227,6 +227,56 @@ func TestResolveProfile_PassesExtraArgsToResolveModel(t *testing.T) {
 	}
 }
 
+// splashModelDirConfig returns a Config with one Splash Profile, "splashy",
+// whose extra_args name modelDir with --model-dir.
+func splashModelDirConfig(modelRef, modelDir string) *Config {
+	return &Config{
+		Servers:  map[string]ServerConfig{"splash": {Enabled: true}},
+		Defaults: ProfileParams{Server: strPtrLocal("splash")},
+		Profiles: map[string]Profile{
+			"splashy": {Model: modelRef, ExtraArgs: []string{"--model-dir", modelDir}},
+		},
+	}
+}
+
+// TestResolveProfile_SplashModelDir asserts a Splash Profile with an existing
+// --model-dir resolves to its model name, with the hub variables pinned to an
+// empty temp hub so an install check would refuse. Not parallel: it sets env.
+func TestResolveProfile_SplashModelDir(t *testing.T) {
+	setSplashHubEnv(t, t.TempDir(), t.TempDir(), t.TempDir(), t.TempDir())
+	const ref = "local/Qwen4-35B-A3B:UD-IQ4_XS"
+	cfg := splashModelDirConfig(ref, t.TempDir())
+
+	rp, err := cfg.ResolveProfile("splashy")
+
+	if err != nil {
+		t.Fatalf("ResolveProfile: %v", err)
+	}
+	if rp.ModelPath != ref {
+		t.Errorf("ModelPath = %q, want %q", rp.ModelPath, ref)
+	}
+}
+
+// TestValidateAll_SplashModelDirMissing asserts `config validate` lists a
+// Splash Profile whose --model-dir path is missing, through validateAll's
+// ResolveProfile pass. Not parallel: it sets env.
+func TestValidateAll_SplashModelDirMissing(t *testing.T) {
+	setSplashHubEnv(t, t.TempDir(), t.TempDir(), t.TempDir(), t.TempDir())
+	missing := filepath.Join(t.TempDir(), "missing")
+	cfg := splashModelDirConfig("local/model", missing)
+	missingErr := checkSplashModelDir(missing)
+	if !errors.Is(missingErr, os.ErrNotExist) {
+		t.Fatalf("checkSplashModelDir(%q) = %v, want an os.ErrNotExist error", missing, missingErr)
+	}
+	want := `profile "splashy": ` + missingErr.Error()
+
+	problems := cfg.validateAll()
+
+	if !slices.Contains(problems, want) {
+		t.Errorf("validateAll() = %q, want a line %q", problems, want)
+	}
+}
+
 func TestApplyFallbacks(t *testing.T) {
 	t.Parallel()
 

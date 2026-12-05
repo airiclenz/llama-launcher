@@ -3,6 +3,7 @@ package launcher
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -335,6 +336,15 @@ func TestSplashBuildServerArgs(t *testing.T) {
 				"--allowed-host", "Apollo-II.local", "--allowed-host", "Apollo-II", "--allowed-host", "proxy.local"},
 		},
 		{
+			name:     "a --model-dir path with a space stays one arg after --model",
+			hostname: lanHostname,
+			profile: ResolvedProfile{
+				ModelPath: "local/model:UD-IQ4_XS",
+				ExtraArgs: []string{"--model-dir", "/a b/c"},
+			},
+			want: []string{"serve", "--model", "local/model:UD-IQ4_XS", "--model-dir", "/a b/c"},
+		},
+		{
 			name:     "sampling params are ignored",
 			hostname: lanHostname,
 			profile: ResolvedProfile{
@@ -632,6 +642,141 @@ func TestSplashResolveModel(t *testing.T) {
 		if err == nil || err.Error() != want {
 			t.Errorf("ResolveModel(../..) error = %v, want %q", err, want)
 		}
+	})
+}
+
+// TestSplashResolveModel_ModelDir covers a Profile whose extra_args carry
+// --model-dir: the ref may carry :VARIANT, the path must be absolute or start
+// with ~ and exist, and the Hugging Face cache is never read. Every case pins
+// the hub variables to an empty temp hub, so an install check would refuse.
+func TestSplashResolveModel_ModelDir(t *testing.T) {
+	const ref = "local/Qwen4-35B-A3B"
+
+	pinEmptyHub := func(t *testing.T) string {
+		t.Helper()
+		home := t.TempDir()
+		setSplashHubEnv(t, t.TempDir(), t.TempDir(), t.TempDir(), home)
+		return home
+	}
+	resolves := func(t *testing.T, modelRef string, extraArgs []string) {
+		t.Helper()
+		got, err := (&Splash{}).ResolveModel(&Config{}, modelRef, extraArgs)
+		if err != nil || got != modelRef {
+			t.Fatalf("ResolveModel(%q, %q) = %q, %v; want %q, nil", modelRef, extraArgs, got, err, modelRef)
+		}
+	}
+	refuses := func(t *testing.T, modelRef string, extraArgs []string) error {
+		t.Helper()
+		got, err := (&Splash{}).ResolveModel(&Config{}, modelRef, extraArgs)
+		if err == nil {
+			t.Fatalf("ResolveModel(%q, %q) = %q, nil; want an error", modelRef, extraArgs, got)
+		}
+		return err
+	}
+
+	t.Run("an existing directory resolves", func(t *testing.T) {
+		pinEmptyHub(t)
+		resolves(t, ref, []string{"--model-dir", t.TempDir()})
+	})
+
+	t.Run("an existing file resolves", func(t *testing.T) {
+		pinEmptyHub(t)
+		file := filepath.Join(t.TempDir(), "model.gguf")
+		if err := os.WriteFile(file, []byte("gguf"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		resolves(t, ref, []string{"--model-dir", file})
+	})
+
+	t.Run("the --model-dir=<path> form resolves", func(t *testing.T) {
+		pinEmptyHub(t)
+		resolves(t, ref, []string{"--model-dir=" + t.TempDir()})
+	})
+
+	t.Run("a ~ path resolves against the home directory", func(t *testing.T) {
+		home := pinEmptyHub(t)
+		if err := os.Mkdir(filepath.Join(home, "Models"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		resolves(t, ref, []string{"--model-dir", "~/Models"})
+	})
+
+	t.Run("the last --model-dir wins", func(t *testing.T) {
+		pinEmptyHub(t)
+		missing := filepath.Join(t.TempDir(), "missing")
+		resolves(t, ref, []string{"--model-dir", missing, "--model-dir=" + t.TempDir()})
+		err := refuses(t, ref, []string{"--model-dir", t.TempDir(), "--model-dir", missing})
+		if !errors.Is(err, os.ErrNotExist) {
+			t.Errorf("error %v does not wrap os.ErrNotExist", err)
+		}
+	})
+
+	t.Run("a relative path is refused", func(t *testing.T) {
+		pinEmptyHub(t)
+		err := refuses(t, ref, []string{"--model-dir", "models/qwen"})
+		want := `splash --model-dir "models/qwen" must be an absolute path`
+		if err.Error() != want {
+			t.Errorf("error = %q, want %q", err, want)
+		}
+	})
+
+	t.Run("an empty value is refused", func(t *testing.T) {
+		pinEmptyHub(t)
+		refuses(t, ref, []string{"--model-dir="})
+		refuses(t, ref, []string{"--model-dir", ""})
+		refuses(t, ref, []string{"--model-dir"})
+	})
+
+	t.Run("a missing path is refused", func(t *testing.T) {
+		pinEmptyHub(t)
+		missing := filepath.Join(t.TempDir(), "missing")
+		err := refuses(t, ref, []string{"--model-dir", missing})
+		if !errors.Is(err, os.ErrNotExist) {
+			t.Errorf("error %v does not wrap os.ErrNotExist", err)
+		}
+		if !strings.Contains(err.Error(), missing) {
+			t.Errorf("error %q does not name %q", err, missing)
+		}
+	})
+
+	t.Run("owner/repo:VARIANT resolves", func(t *testing.T) {
+		pinEmptyHub(t)
+		resolves(t, "owner/repo:UD-IQ4_XS", []string{"--model-dir", t.TempDir()})
+	})
+
+	for _, invalid := range []string{"owner/repo:", "owner/repo:a..b", "../..", "owner/repo:-x", "owner/repo:a:b",
+		"owner/repo:" + strings.Repeat("v", 65)} {
+		t.Run("invalid "+invalid, func(t *testing.T) {
+			pinEmptyHub(t)
+			err := refuses(t, invalid, []string{"--model-dir", t.TempDir()})
+			want := fmt.Sprintf("invalid splash model %q: want owner/repo or owner/repo:VARIANT", invalid)
+			if err.Error() != want {
+				t.Errorf("error = %q, want %q", err, want)
+			}
+		})
+	}
+
+	t.Run("a 64-character VARIANT resolves", func(t *testing.T) {
+		pinEmptyHub(t)
+		resolves(t, "owner/repo:"+strings.Repeat("v", 64), []string{"--model-dir", t.TempDir()})
+	})
+
+	t.Run("without --model-dir a VARIANT is refused", func(t *testing.T) {
+		pinEmptyHub(t)
+		refuses(t, "owner/repo:UD-IQ4_XS", []string{"--reasoning-effort", "high"})
+	})
+
+	t.Run("without --model-dir an uninstalled id names the install command", func(t *testing.T) {
+		pinEmptyHub(t)
+		err := refuses(t, ref, []string{"--reasoning-effort", "high"})
+		if want := "splash serve --model " + ref; !strings.Contains(err.Error(), want) {
+			t.Errorf("error %q does not name %q", err, want)
+		}
+	})
+
+	t.Run("an empty ref resolves without checking the path", func(t *testing.T) {
+		pinEmptyHub(t)
+		resolves(t, "", []string{"--model-dir", "relative"})
 	})
 }
 
