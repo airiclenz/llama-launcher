@@ -1,10 +1,12 @@
 ---
 title: Splash profiles cannot serve a local model (--model-dir)
-status: open
+status: done
 type: feature
 priority: 2
 plan: 2026-12-05 - 00 - splash-model-dir-plan
 created: 2026-12-05T09:39:04Z
+closed: 2026-12-05T11:18:22Z
+reason: "Resolved by plan 2026-12-05 - 00 - splash-model-dir-plan (archived in 3b8ef4b): --model-dir Splash profiles resolve without the install check, tests and live load on :1111 pass, docs and CHANGELOG updated"
 ---
 
 A Splash profile can only name a model installed in the Hugging Face cache. Splash itself serves local files with `splash serve --model <owner/repo> --model-dir <GGUF file or GGUF/MLX directory>` (the name is only what the API reports; preparation never contacts the Hub). The launcher refuses such a profile twice before starting it:
