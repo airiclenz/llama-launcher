@@ -72,7 +72,11 @@ internal/launcher/config.go — validateAll; internal/launcher/backend_vllm.go �
 - `go test ./internal/launcher/ -run 'Splash|ValidateAll|ResolveProfile'`
 **Commit:** `feat(splash): serve a local Model named by --model-dir`
 
-## 3. Document --model-dir Splash profiles
+## 3. Document --model-dir Splash profiles — ✅ DONE (2026-12-05)
+
+NOTES (2026-12-05): README's integration paragraph (INTEGRATION_MODEL_SPLASH) and TDD §12.5's `TestSplashLifecycle` and `INTEGRATION_MODEL_SPLASH` rows got a short clause saying they use a cache-installed Model, not a `--model-dir` one, so every Splash install hit names `--model-dir`; item 4 adds the `--model-dir` test and variable rows themselves.
+NOTES (2026-12-05): Two Splash-mentioning hits of the acceptance grep are left unchanged because they are not about the Splash install check: TDD:416 ("installed" refers to the vLLM binary's virtualenv) and TDD:462 (the vLLM paragraph, "no install check" for vLLM, sharing Splash's repo-id rule).
+NOTES (2026-12-05): `capcom check` reports only "AGENTS.md:12: the capcom block is out of date", which predates this item (AGENTS.md is untouched); no problem in the edited Notes.
 
 Depends on item 2.
 

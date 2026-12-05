@@ -292,7 +292,10 @@ defaults:
 #   model         Model reference (file path for llamacpp, name for ollama,
 #                 publisher/repo/file for lmstudio, Hugging Face
 #                 owner/repo id for splash, Hugging Face owner/repo id
-#                 or absolute local path for vllm)
+#                 or absolute local path for vllm). A splash profile
+#                 with --model-dir in extra_args serves a local model;
+#                 model is then the name the API reports (owner/repo,
+#                 optionally owner/repo:VARIANT) and is not install-checked
 #   server        Server to use (llamacpp, ollama, lmstudio, splash, vllm)
 #   is_favourite  Pin this profile to the top of the menu (default: false).
 #                 Favourites sort before all other profiles.
@@ -354,6 +357,11 @@ profiles:
   # terminal (the first run downloads the model). The launcher checks the
   # Hugging Face cache for the installed snapshot and never starts that
   # download itself.
+  # To serve a model from local disk instead, put --model-dir <path> in
+  # extra_args, naming a GGUF file or a GGUF/MLX directory. The path must
+  # be absolute or start with ~, and must exist; the launcher runs no
+  # install check for such a profile. Model is then the name the API
+  # reports: owner/repo, optionally followed by :VARIANT.
   # Uncomment splash in the servers section above (set it to true).
   # Other Splash flags (reasoning effort, kv format, max memory) go in
   # extra_args. When host is not loopback (e.g. 0.0.0.0), the launcher
@@ -367,6 +375,12 @@ profiles:
   #   model: mlx-community/Qwen3.8-27B-4bit
   #   context_size: 32768
   #   extra_args: ["--default-reasoning-effort", "high"]
+  #
+  # splash-local:
+  #   description: "Local GGUF model via Splash"
+  #   server: splash
+  #   model: local/qwen-gguf:Q4_K_M
+  #   extra_args: ["--model-dir", "~/models/qwen-gguf"]
 
   # ── vLLM example ───────────────────────────────────────────
   # Model is a Hugging Face owner/repo id or an absolute local path,
