@@ -92,7 +92,7 @@ func (b *LMStudio) HealthCheck(addr string) error {
 	return nil
 }
 
-func (b *LMStudio) ResolveModel(_ *Config, modelRef string) (string, error) {
+func (b *LMStudio) ResolveModel(_ *Config, modelRef string, _ []string) (string, error) {
 	if modelRef == "" {
 		return "", nil
 	}

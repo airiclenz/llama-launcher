@@ -314,7 +314,7 @@ func TestLlamaCppResolveModel(t *testing.T) {
 
 	t.Run("empty model ref returns empty path", func(t *testing.T) {
 		t.Parallel()
-		path, err := b.ResolveModel(&Config{}, "")
+		path, err := b.ResolveModel(&Config{}, "", nil)
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
@@ -325,7 +325,7 @@ func TestLlamaCppResolveModel(t *testing.T) {
 
 	t.Run("nonexistent model returns error", func(t *testing.T) {
 		t.Parallel()
-		_, err := b.ResolveModel(&Config{ModelsDir: "/nonexistent"}, "fake.gguf")
+		_, err := b.ResolveModel(&Config{ModelsDir: "/nonexistent"}, "fake.gguf", nil)
 		if err == nil {
 			t.Fatal("expected error for missing model")
 		}
@@ -341,7 +341,7 @@ func TestLlamaCppResolveModel(t *testing.T) {
 		}
 
 		cfg := &Config{ModelsDir: dir}
-		path, err := b.ResolveModel(cfg, modelFile)
+		path, err := b.ResolveModel(cfg, modelFile, nil)
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
@@ -355,7 +355,7 @@ func TestLlamaCppResolveModel(t *testing.T) {
 
 		dir := t.TempDir()
 		cfg := &Config{ModelsDir: dir}
-		_, err := b.ResolveModel(cfg, ".")
+		_, err := b.ResolveModel(cfg, ".", nil)
 		if err == nil {
 			t.Fatal("expected error for directory path")
 		}

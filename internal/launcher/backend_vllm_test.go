@@ -239,7 +239,7 @@ func TestVLLMResolveModel(t *testing.T) {
 		t.Run("valid "+ref, func(t *testing.T) {
 			t.Parallel()
 
-			got, err := (&VLLM{}).ResolveModel(&Config{}, ref)
+			got, err := (&VLLM{}).ResolveModel(&Config{}, ref, nil)
 
 			if err != nil || got != ref {
 				t.Errorf("ResolveModel(%q) = %q, %v; want %q, nil", ref, got, err, ref)
@@ -250,7 +250,7 @@ func TestVLLMResolveModel(t *testing.T) {
 	t.Run("missing absolute path", func(t *testing.T) {
 		t.Parallel()
 
-		_, err := (&VLLM{}).ResolveModel(&Config{}, missing)
+		_, err := (&VLLM{}).ResolveModel(&Config{}, missing, nil)
 
 		if !errors.Is(err, os.ErrNotExist) {
 			t.Errorf("ResolveModel(%q) = %v, want an error wrapping os.ErrNotExist", missing, err)
@@ -262,7 +262,7 @@ func TestVLLMResolveModel(t *testing.T) {
 		t.Run("invalid "+ref, func(t *testing.T) {
 			t.Parallel()
 
-			_, err := (&VLLM{}).ResolveModel(&Config{}, ref)
+			_, err := (&VLLM{}).ResolveModel(&Config{}, ref, nil)
 
 			if err == nil || !strings.Contains(err.Error(), "invalid vllm model") {
 				t.Errorf("ResolveModel(%q) = %v, want an invalid vllm model error", ref, err)

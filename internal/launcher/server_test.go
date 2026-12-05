@@ -850,16 +850,16 @@ type fakeExternalBackend struct {
 	startErr error
 }
 
-func (f *fakeExternalBackend) Name() string                                 { return "fake" }
-func (f *fakeExternalBackend) DisplayName() string                          { return "Fake" }
-func (f *fakeExternalBackend) DefaultAddr() string                          { return "" }
-func (f *fakeExternalBackend) HealthCheck(string) error                     { return errors.New("unreachable") }
-func (f *fakeExternalBackend) ResolveModel(*Config, string) (string, error) { return "", nil }
-func (f *fakeExternalBackend) LoadModel(string, *ResolvedProfile) error     { return nil }
-func (f *fakeExternalBackend) UnloadModel(string, string) error             { return nil }
-func (f *fakeExternalBackend) TryStart(*Config, string) error               { return f.startErr }
-func (f *fakeExternalBackend) TryStop(string) error                         { return nil }
-func (f *fakeExternalBackend) ParamSpecs() []ProfileParamSpec               { return nil }
+func (f *fakeExternalBackend) Name() string                                           { return "fake" }
+func (f *fakeExternalBackend) DisplayName() string                                    { return "Fake" }
+func (f *fakeExternalBackend) DefaultAddr() string                                    { return "" }
+func (f *fakeExternalBackend) HealthCheck(string) error                               { return errors.New("unreachable") }
+func (f *fakeExternalBackend) ResolveModel(*Config, string, []string) (string, error) { return "", nil }
+func (f *fakeExternalBackend) LoadModel(string, *ResolvedProfile) error               { return nil }
+func (f *fakeExternalBackend) UnloadModel(string, string) error                       { return nil }
+func (f *fakeExternalBackend) TryStart(*Config, string) error                         { return f.startErr }
+func (f *fakeExternalBackend) TryStop(string) error                                   { return nil }
+func (f *fakeExternalBackend) ParamSpecs() []ProfileParamSpec                         { return nil }
 
 // fakeTrackingExternalBackend adds PIDTracker to fakeExternalBackend, like
 // Ollama, reporting a fixed PID and log path for the "spawned" server.
@@ -2532,10 +2532,12 @@ func (s *hookStopServer) HealthCheck(string) error {
 	}
 	return nil
 }
-func (s *hookStopServer) ResolveModel(_ *Config, ref string) (string, error) { return ref, nil }
-func (s *hookStopServer) LoadModel(string, *ResolvedProfile) error           { return nil }
-func (s *hookStopServer) UnloadModel(string, string) error                   { return nil }
-func (s *hookStopServer) TryStart(*Config, string) error                     { return nil }
+func (s *hookStopServer) ResolveModel(_ *Config, ref string, _ []string) (string, error) {
+	return ref, nil
+}
+func (s *hookStopServer) LoadModel(string, *ResolvedProfile) error { return nil }
+func (s *hookStopServer) UnloadModel(string, string) error         { return nil }
+func (s *hookStopServer) TryStart(*Config, string) error           { return nil }
 func (s *hookStopServer) TryStop(addr string) error {
 	s.tryStops = append(s.tryStops, addr)
 	s.stopped = true
@@ -2740,10 +2742,12 @@ func (s *startingStopServer) DefaultAddr() string { return "localhost:0" }
 func (s *startingStopServer) HealthCheck(string) error {
 	return errors.New("unhealthy: status 503")
 }
-func (s *startingStopServer) ResolveModel(_ *Config, ref string) (string, error) { return ref, nil }
-func (s *startingStopServer) LoadModel(string, *ResolvedProfile) error           { return nil }
-func (s *startingStopServer) UnloadModel(string, string) error                   { return nil }
-func (s *startingStopServer) TryStart(*Config, string) error                     { return nil }
+func (s *startingStopServer) ResolveModel(_ *Config, ref string, _ []string) (string, error) {
+	return ref, nil
+}
+func (s *startingStopServer) LoadModel(string, *ResolvedProfile) error { return nil }
+func (s *startingStopServer) UnloadModel(string, string) error         { return nil }
+func (s *startingStopServer) TryStart(*Config, string) error           { return nil }
 func (s *startingStopServer) TryStop(addr string) error {
 	s.tryStops = append(s.tryStops, addr)
 	return nil

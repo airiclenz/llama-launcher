@@ -17,16 +17,16 @@ type fakeManagedBackend struct {
 	args   []string
 }
 
-func (f *fakeManagedBackend) Name() string                                 { return f.name }
-func (f *fakeManagedBackend) DisplayName() string                          { return f.name }
-func (f *fakeManagedBackend) DefaultAddr() string                          { return "" }
-func (f *fakeManagedBackend) HealthCheck(string) error                     { return errors.New("unreachable") }
-func (f *fakeManagedBackend) ResolveModel(*Config, string) (string, error) { return "", nil }
-func (f *fakeManagedBackend) LoadModel(string, *ResolvedProfile) error     { return nil }
-func (f *fakeManagedBackend) UnloadModel(string, string) error             { return nil }
-func (f *fakeManagedBackend) TryStart(*Config, string) error               { return nil }
-func (f *fakeManagedBackend) TryStop(string) error                         { return nil }
-func (f *fakeManagedBackend) ParamSpecs() []ProfileParamSpec               { return nil }
+func (f *fakeManagedBackend) Name() string                                           { return f.name }
+func (f *fakeManagedBackend) DisplayName() string                                    { return f.name }
+func (f *fakeManagedBackend) DefaultAddr() string                                    { return "" }
+func (f *fakeManagedBackend) HealthCheck(string) error                               { return errors.New("unreachable") }
+func (f *fakeManagedBackend) ResolveModel(*Config, string, []string) (string, error) { return "", nil }
+func (f *fakeManagedBackend) LoadModel(string, *ResolvedProfile) error               { return nil }
+func (f *fakeManagedBackend) UnloadModel(string, string) error                       { return nil }
+func (f *fakeManagedBackend) TryStart(*Config, string) error                         { return nil }
+func (f *fakeManagedBackend) TryStop(string) error                                   { return nil }
+func (f *fakeManagedBackend) ParamSpecs() []ProfileParamSpec                         { return nil }
 
 func (f *fakeManagedBackend) ServerBinary(*Config) string { return f.binary }
 func (f *fakeManagedBackend) BuildServerArgs(*Config, *ResolvedProfile) []string {

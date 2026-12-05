@@ -453,14 +453,14 @@ func TestSplashResolveModelInstallCheck(t *testing.T) {
 
 	resolves := func(t *testing.T, modelRef string) {
 		t.Helper()
-		got, err := (&Splash{}).ResolveModel(&Config{}, modelRef)
+		got, err := (&Splash{}).ResolveModel(&Config{}, modelRef, nil)
 		if err != nil || got != modelRef {
 			t.Fatalf("ResolveModel(%q) = %q, %v; want %q, nil", modelRef, got, err, modelRef)
 		}
 	}
 	refusesWithInstallHint := func(t *testing.T, modelRef string) {
 		t.Helper()
-		_, err := (&Splash{}).ResolveModel(&Config{}, modelRef)
+		_, err := (&Splash{}).ResolveModel(&Config{}, modelRef, nil)
 		if err == nil {
 			t.Fatalf("ResolveModel(%q) succeeded; want a not-installed error", modelRef)
 		}
@@ -567,7 +567,7 @@ func TestSplashResolveModelInstallCheck(t *testing.T) {
 	t.Run("empty ref resolves without a lookup", func(t *testing.T) {
 		// No variable is set and HOME is empty, so any hub lookup would fail.
 		setSplashHubEnv(t, "", "", "", "")
-		got, err := (&Splash{}).ResolveModel(&Config{}, "")
+		got, err := (&Splash{}).ResolveModel(&Config{}, "", nil)
 		if err != nil || got != "" {
 			t.Fatalf("ResolveModel(\"\") = %q, %v; want \"\", nil", got, err)
 		}
@@ -593,7 +593,7 @@ func TestSplashResolveModel(t *testing.T) {
 	setSplashHubEnv(t, hub, "", "", "")
 	for _, ref := range valid {
 		t.Run("valid "+ref, func(t *testing.T) {
-			got, err := (&Splash{}).ResolveModel(&Config{}, ref)
+			got, err := (&Splash{}).ResolveModel(&Config{}, ref, nil)
 			if err != nil || got != ref {
 				t.Errorf("ResolveModel(%q) = %q, %v; want %q, nil", ref, got, err, ref)
 			}
@@ -619,14 +619,14 @@ func TestSplashResolveModel(t *testing.T) {
 	}
 	for _, ref := range invalid {
 		t.Run("invalid "+ref, func(t *testing.T) {
-			if got, err := (&Splash{}).ResolveModel(&Config{}, ref); err == nil {
+			if got, err := (&Splash{}).ResolveModel(&Config{}, ref, nil); err == nil {
 				t.Errorf("ResolveModel(%q) = %q, nil; want an error", ref, got)
 			}
 		})
 	}
 
 	t.Run("invalid ref names splash in the error", func(t *testing.T) {
-		_, err := (&Splash{}).ResolveModel(&Config{}, "../..")
+		_, err := (&Splash{}).ResolveModel(&Config{}, "../..", nil)
 
 		want := `invalid splash model "../..": want a Hugging Face id owner/repo`
 		if err == nil || err.Error() != want {

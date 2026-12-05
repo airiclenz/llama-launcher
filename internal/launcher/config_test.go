@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -187,6 +188,42 @@ func TestResolveProfile_OllamaIgnoresDefaultContextSize(t *testing.T) {
 	}
 	if rp.ContextSize != nil {
 		t.Errorf("ContextSize = %d, want nil", *rp.ContextSize)
+	}
+}
+
+// extraArgsRecordingServer is a stub LLM Server that records the extraArgs
+// ResolveModel receives.
+type extraArgsRecordingServer struct {
+	*specStubServer
+	gotExtraArgs []string
+}
+
+func (s *extraArgsRecordingServer) ResolveModel(_ *Config, ref string, extraArgs []string) (string, error) {
+	s.gotExtraArgs = extraArgs
+	return ref, nil
+}
+
+// TestResolveProfile_PassesExtraArgsToResolveModel asserts ResolveProfile
+// hands the LLM Server's ResolveModel exactly the Profile's extra_args. Not
+// parallel: it mutates the global llmServers registry.
+func TestResolveProfile_PassesExtraArgsToResolveModel(t *testing.T) {
+	stub := &extraArgsRecordingServer{specStubServer: &specStubServer{name: "extraargsstub"}}
+	RegisterLLMServer(stub)
+	t.Cleanup(func() { delete(llmServers, stub.Name()) })
+	extraArgs := []string{"--model-dir", "/models/a b", "--flag=value"}
+	cfg := &Config{
+		Servers:  map[string]ServerConfig{stub.Name(): {Enabled: true}},
+		Defaults: ProfileParams{Server: strPtrLocal(stub.Name())},
+		Profiles: map[string]Profile{"stubbed": {Model: "owner/repo", ExtraArgs: extraArgs}},
+	}
+
+	_, err := cfg.ResolveProfile("stubbed")
+
+	if err != nil {
+		t.Fatalf("ResolveProfile: %v", err)
+	}
+	if !slices.Equal(stub.gotExtraArgs, extraArgs) {
+		t.Errorf("ResolveModel got extraArgs %q, want %q", stub.gotExtraArgs, extraArgs)
 	}
 }
 

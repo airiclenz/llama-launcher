@@ -20,7 +20,11 @@ type LLMServer interface {
 	DisplayName() string
 	DefaultAddr() string
 	HealthCheck(addr string) error
-	ResolveModel(cfg *Config, modelRef string) (string, error)
+	// ResolveModel turns a Profile's model reference into what the server
+	// is launched or loaded with. extraArgs are the Profile's own
+	// extra_args, passed so a server can read a flag that changes where
+	// its Model lives; a server that has no such flag ignores them.
+	ResolveModel(cfg *Config, modelRef string, extraArgs []string) (string, error)
 	LoadModel(addr string, profile *ResolvedProfile) error
 	UnloadModel(addr string, modelID string) error
 	TryStart(cfg *Config, addr string) error

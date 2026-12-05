@@ -1029,7 +1029,7 @@ func (c *Config) ResolveProfile(name string) (*ResolvedProfile, error) {
 
 	applyBackendFallbacks(&merged, c, backendName, b)
 
-	modelPath, err := b.ResolveModel(c, profile.Model)
+	modelPath, err := b.ResolveModel(c, profile.Model, profile.ExtraArgs)
 	if err != nil {
 		return nil, fmt.Errorf("profile %q: %w", name, err)
 	}

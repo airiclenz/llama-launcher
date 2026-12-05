@@ -47,7 +47,7 @@ func (b *Ollama) HealthCheck(addr string) error {
 	return nil
 }
 
-func (b *Ollama) ResolveModel(_ *Config, modelRef string) (string, error) {
+func (b *Ollama) ResolveModel(_ *Config, modelRef string, _ []string) (string, error) {
 	if modelRef == "" {
 		return "", nil
 	}

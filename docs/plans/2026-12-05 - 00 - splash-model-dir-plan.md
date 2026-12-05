@@ -35,7 +35,9 @@
 - Checking what the path holds (GGUF file vs GGUF/MLX directory) or `--mmproj` / `--draft-model` paths.
 - A dedicated `model_dir` config key; any change to vLLM's or llama.cpp's resolution rules.
 
-## 1. Pass a Profile's extra_args to ResolveModel
+## 1. Pass a Profile's extra_args to ResolveModel — ✅ DONE (2026-12-05)
+
+NOTES (2026-12-05): gofmt realigned the neighbouring one-line stub methods of specStubServer (menu_test.go), fakeManagedBackend (server_reap_test.go) and fakeExternalBackend / hookStopServer / startingStopServer (server_test.go) because the widened ResolveModel line is longer; whitespace only.
 
 **What:**
 **Goal:** `LLMServer.ResolveModel` has the signature `ResolveModel(cfg *Config, modelRef string, extraArgs []string) (string, error)`; `Config.ResolveProfile` passes the Profile's `ExtraArgs`; every backend and every test double implements the new signature, and no backend's resolution result changes.

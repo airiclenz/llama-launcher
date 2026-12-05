@@ -204,7 +204,7 @@ func (b *Splash) BinaryInstallHint() string {
 // install command: the launcher never triggers Splash's long download
 // itself. An empty ref resolves to "" without touching the cache. The
 // check reads only the cache and never looks up `splash` on PATH.
-func (b *Splash) ResolveModel(_ *Config, modelRef string) (string, error) {
+func (b *Splash) ResolveModel(_ *Config, modelRef string, _ []string) (string, error) {
 	if modelRef == "" {
 		return "", nil
 	}

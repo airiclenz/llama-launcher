@@ -599,7 +599,7 @@ type LLMServer interface {
     DisplayName() string
     DefaultAddr() string
     HealthCheck(addr string) error
-    ResolveModel(cfg *Config, modelRef string) (string, error)
+    ResolveModel(cfg *Config, modelRef string, extraArgs []string) (string, error)
     LoadModel(addr string, profile *ResolvedProfile) error
     UnloadModel(addr string, modelID string) error
     TryStart(cfg *Config, addr string) error

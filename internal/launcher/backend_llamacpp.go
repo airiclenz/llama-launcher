@@ -176,7 +176,7 @@ func (b *LlamaCpp) ServerBinary(_ *Config) string {
 	return "llama-server"
 }
 
-func (b *LlamaCpp) ResolveModel(cfg *Config, modelRef string) (string, error) {
+func (b *LlamaCpp) ResolveModel(cfg *Config, modelRef string, _ []string) (string, error) {
 	if modelRef == "" {
 		return "", nil
 	}

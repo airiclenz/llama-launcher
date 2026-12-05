@@ -569,16 +569,18 @@ type specStubServer struct {
 	specs []ProfileParamSpec
 }
 
-func (s *specStubServer) Name() string                                       { return s.name }
-func (s *specStubServer) DisplayName() string                                { return s.name }
-func (s *specStubServer) DefaultAddr() string                                { return "localhost:0" }
-func (s *specStubServer) HealthCheck(string) error                           { return nil }
-func (s *specStubServer) ResolveModel(_ *Config, ref string) (string, error) { return ref, nil }
-func (s *specStubServer) LoadModel(string, *ResolvedProfile) error           { return nil }
-func (s *specStubServer) UnloadModel(string, string) error                   { return nil }
-func (s *specStubServer) TryStart(*Config, string) error                     { return nil }
-func (s *specStubServer) TryStop(string) error                               { return nil }
-func (s *specStubServer) ParamSpecs() []ProfileParamSpec                     { return s.specs }
+func (s *specStubServer) Name() string             { return s.name }
+func (s *specStubServer) DisplayName() string      { return s.name }
+func (s *specStubServer) DefaultAddr() string      { return "localhost:0" }
+func (s *specStubServer) HealthCheck(string) error { return nil }
+func (s *specStubServer) ResolveModel(_ *Config, ref string, _ []string) (string, error) {
+	return ref, nil
+}
+func (s *specStubServer) LoadModel(string, *ResolvedProfile) error { return nil }
+func (s *specStubServer) UnloadModel(string, string) error         { return nil }
+func (s *specStubServer) TryStart(*Config, string) error           { return nil }
+func (s *specStubServer) TryStop(string) error                     { return nil }
+func (s *specStubServer) ParamSpecs() []ProfileParamSpec           { return s.specs }
 
 // TestFormatProfileParams_RendersBackendOwnedSpec registers a brand-new
 // backend and asserts its profile pop-up renders exactly that backend's

@@ -194,7 +194,7 @@ func (b *VLLM) BinaryInstallHint() string {
 // absolute path to a local model that exists, or a Hugging Face `owner/repo`
 // id. There is no install check for an id — vLLM downloads the Model itself
 // on first start, bounded by startup_max_wait. An empty ref resolves to "".
-func (b *VLLM) ResolveModel(_ *Config, modelRef string) (string, error) {
+func (b *VLLM) ResolveModel(_ *Config, modelRef string, _ []string) (string, error) {
 	if modelRef == "" {
 		return "", nil
 	}
