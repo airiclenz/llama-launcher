@@ -97,7 +97,11 @@ README.md — Backends table splash row, "#### Splash" install bullet; .capcom/k
 - `go build ./... && go test ./internal/launcher/ -run 'Default|Example|ConfigInit'`
 **Commit:** `docs(splash): describe --model-dir profiles`
 
-## 4. Live test for a --model-dir Splash profile
+## 4. Live test for a --model-dir Splash profile — ✅ DONE (2026-12-05)
+
+NOTES (2026-12-05): resolveSplashProfile gained an extraArgs parameter (its 3 existing callers pass nil), and waitForSplashHealthy now delegates to a new waitForSplashHealthyWithin(t, b, addr, timeout) so TestSplashModelDir uses its own splashModelDirHealthyTimeout (10 min); the live run turned healthy in 58s, so the longer bound is headroom for a cold external disk.
+NOTES (2026-12-05): host runs passed: `INTEGRATION_SPLASH_MODEL_DIR=".../Qwen4-35B-A3B/UD-IQ4_XS" go test -tags integration -run TestSplashModelDir -timeout 20m` PASS (59s, all 5 subtests); `ll load Qwen4-35B-A3B-Splash` loaded on 0.0.0.0:1111, /v1/models listed `local/Qwen4-35B-A3B-UD-IQ4_XS`, `ll stop splash` stopped it.
+NOTES (2026-12-05): no CHANGELOG entry: the item adds only an integration test and its docs, with no user-visible behaviour change.
 
 Depends on item 2.
 

@@ -12,7 +12,9 @@
 // healthy, and TestSplashStopWhileLoading stops a server mid-load.
 // TestSplashWildcardHost binds 0.0.0.0 instead of loopback, so the probes
 // must dial loopback while the instance stays keyed by the configured
-// address (ADR-0006).
+// address (ADR-0006). TestSplashModelDir serves a Model from local disk
+// through a Profile whose extra_args carry --model-dir; it needs
+// INTEGRATION_SPLASH_MODEL_DIR naming that Model's file or directory.
 //
 // Liveness checks on the start PID and its group go through the process
 // seam (signalPID / signalGroup with signal 0), never syscall.Kill, so the
@@ -23,6 +25,7 @@ package launcher
 import (
 	"net"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -33,11 +36,19 @@ const (
 	// model into memory before /ready turns 200, so it is longer than the
 	// llama-server bound; the suite-wide go-test timeout still caps the run.
 	splashHealthyTimeout = 3 * time.Minute
+	// splashModelDirHealthyTimeout bounds the load of a --model-dir Model.
+	// Splash prepares the local files before it loads them, and the Model
+	// may sit on a slower external disk, so the bound is longer than
+	// splashHealthyTimeout.
+	splashModelDirHealthyTimeout = 10 * time.Minute
 	// splashStopTimeout bounds the post-stop verification: the SIGTERM →
 	// SIGKILL escalation plus the port release and process-group exit.
 	splashStopTimeout = 30 * time.Second
 	// splashProfileName is the profile the test resolves.
 	splashProfileName = "integration-splash"
+	// splashModelDirModel is the name a --model-dir Profile gives its Model:
+	// the id Splash's API reports, never looked up in the Hugging Face cache.
+	splashModelDirModel = "local/integration-model-dir"
 )
 
 // integrationSplashModel returns the Hugging Face repo id from
@@ -51,9 +62,25 @@ func integrationSplashModel(t *testing.T) string {
 	return model
 }
 
+// integrationSplashModelDir returns the local Model path from
+// INTEGRATION_SPLASH_MODEL_DIR, skipping the test when the variable is unset
+// or names nothing on disk.
+func integrationSplashModelDir(t *testing.T) string {
+	t.Helper()
+	dir := os.Getenv("INTEGRATION_SPLASH_MODEL_DIR")
+	if dir == "" {
+		t.Skip("INTEGRATION_SPLASH_MODEL_DIR not set (a local GGUF file or GGUF/MLX model directory)")
+	}
+	if _, err := os.Stat(dir); err != nil {
+		t.Skipf("INTEGRATION_SPLASH_MODEL_DIR %q is not usable: %v", dir, err)
+	}
+	return dir
+}
+
 // resolveSplashProfile builds a one-profile config for model bound to host
-// on a free port and resolves it the way the CLI does.
-func resolveSplashProfile(t *testing.T, logDir, model, host string) (*Config, *ResolvedProfile) {
+// on a free port, with extraArgs as the Profile's extra_args, and resolves it
+// the way the CLI does.
+func resolveSplashProfile(t *testing.T, logDir, model, host string, extraArgs []string) (*Config, *ResolvedProfile) {
 	t.Helper()
 
 	server := "splash"
@@ -64,6 +91,7 @@ func resolveSplashProfile(t *testing.T, logDir, model, host string) (*Config, *R
 		Profiles: map[string]Profile{
 			splashProfileName: {
 				Model:         model,
+				ExtraArgs:     extraArgs,
 				ProfileParams: ProfileParams{Server: &server, Host: &host, Port: &port},
 			},
 		},
@@ -82,8 +110,14 @@ func resolveSplashProfile(t *testing.T, logDir, model, host string) (*Config, *R
 // not bound its port yet, through the process table (ADR-0015).
 func waitForSplashHealthy(t *testing.T, b LLMServer, addr string) bool {
 	t.Helper()
+	return waitForSplashHealthyWithin(t, b, addr, splashHealthyTimeout)
+}
+
+// waitForSplashHealthyWithin is waitForSplashHealthy with its own bound.
+func waitForSplashHealthyWithin(t *testing.T, b LLMServer, addr string, timeout time.Duration) bool {
+	t.Helper()
 	sawStarting := false
-	deadline := time.Now().Add(splashHealthyTimeout)
+	deadline := time.Now().Add(timeout)
 	var lastErr error
 	for time.Now().Before(deadline) {
 		lastErr = b.HealthCheck(addr)
@@ -95,7 +129,7 @@ func waitForSplashHealthy(t *testing.T, b LLMServer, addr string) bool {
 		}
 		time.Sleep(integrationPollInterval)
 	}
-	t.Fatalf("splash at %s not healthy after %v: %v", addr, splashHealthyTimeout, lastErr)
+	t.Fatalf("splash at %s not healthy after %v: %v", addr, timeout, lastErr)
 	return sawStarting
 }
 
@@ -126,7 +160,7 @@ func TestSplashLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatalf("splash backend not registered: %v", err)
 	}
-	cfg, profile := resolveSplashProfile(t, t.TempDir(), model, loopbackHost)
+	cfg, profile := resolveSplashProfile(t, t.TempDir(), model, loopbackHost, nil)
 
 	inst, err := StartServer(cfg, profile)
 	if err != nil {
@@ -204,7 +238,7 @@ func TestSplashStopWhileLoading(t *testing.T) {
 	if err != nil {
 		t.Fatalf("splash backend not registered: %v", err)
 	}
-	cfg, profile := resolveSplashProfile(t, t.TempDir(), model, loopbackHost)
+	cfg, profile := resolveSplashProfile(t, t.TempDir(), model, loopbackHost, nil)
 
 	inst, err := StartServer(cfg, profile)
 	if err != nil {
@@ -262,7 +296,7 @@ func TestSplashWildcardHost(t *testing.T) {
 	if err != nil {
 		t.Fatalf("splash backend not registered: %v", err)
 	}
-	cfg, profile := resolveSplashProfile(t, t.TempDir(), model, "0.0.0.0")
+	cfg, profile := resolveSplashProfile(t, t.TempDir(), model, "0.0.0.0", nil)
 
 	inst, err := StartServer(cfg, profile)
 	if err != nil {
@@ -310,5 +344,83 @@ func TestSplashWildcardHost(t *testing.T) {
 		if err := listener.Close(); err != nil {
 			st.Errorf("closing the port-release probe listener: %v", err)
 		}
+	})
+}
+
+// TestSplashModelDir drives a real Splash server serving a Model from local
+// disk through a Profile whose extra_args carry --model-dir: resolve it with
+// every Hugging Face cache variable pinned to an empty temporary hub (so it
+// resolves only because no install check runs), start it through the
+// managed StartServer path, wait until healthy, confirm /v1/models lists the
+// Profile's model name, and Stop it. The hub pinning is confined to the
+// resolve step: the forked Splash inherits the test's environment, and
+// preparing a --model-dir Model looks up its family's draft in the real
+// Hugging Face cache.
+func TestSplashModelDir(t *testing.T) {
+	mustFindBinary(t, "splash")
+	modelDir := integrationSplashModelDir(t)
+	b, err := GetLLMServer("splash")
+	if err != nil {
+		t.Fatalf("splash backend not registered: %v", err)
+	}
+
+	var cfg *Config
+	var profile *ResolvedProfile
+	if !t.Run("resolve-with-empty-hub", func(st *testing.T) {
+		emptyHub := st.TempDir()
+		st.Setenv("HF_HUB_CACHE", filepath.Join(emptyHub, "hub"))
+		st.Setenv("HF_HOME", emptyHub)
+		st.Setenv("XDG_CACHE_HOME", emptyHub)
+		cfg, profile = resolveSplashProfile(st, t.TempDir(), splashModelDirModel, loopbackHost,
+			[]string{"--model-dir", modelDir})
+	}) {
+		t.Fatal("the --model-dir Profile did not resolve; skipping the remaining steps")
+	}
+
+	inst, err := StartServer(cfg, profile)
+	if err != nil {
+		t.Fatalf("StartServer: %v", err)
+	}
+	killServerOnCleanup(t, inst)
+	addr := inst.Addr()
+
+	if !t.Run("wait-for-healthy", func(st *testing.T) {
+		waitForSplashHealthyWithin(st, b, addr, splashModelDirHealthyTimeout)
+	}) {
+		t.Fatal("server never became healthy; skipping the remaining steps")
+	}
+
+	t.Run("list-running-models", func(st *testing.T) {
+		lister, ok := b.(ModelLister)
+		if !ok {
+			st.Fatal("splash backend does not implement ModelLister")
+		}
+		models, err := lister.ListRunningModels(addr)
+		if err != nil {
+			st.Fatalf("ListRunningModels(%s): %v", addr, err)
+		}
+		for _, m := range models {
+			if m.Name == splashModelDirModel {
+				return
+			}
+		}
+		st.Errorf("ListRunningModels(%s) = %+v, want an entry named %q", addr, models, splashModelDirModel)
+	})
+
+	if !t.Run("stop", func(st *testing.T) {
+		result, err := Stop(addr)
+		if err != nil {
+			st.Fatalf("Stop(%s): %v", addr, err)
+		}
+		if result.Instance == nil || result.Instance.PID != inst.PID {
+			st.Errorf("Stop reported instance %+v, want the started PID %d", result.Instance, inst.PID)
+		}
+	}) {
+		t.Fatal("stop failed; skipping the stop verification")
+	}
+
+	t.Run("stopped", func(st *testing.T) {
+		waitForUnhealthy(st, b, addr, splashStopTimeout)
+		waitForProcessGone(st, inst.PID, splashStopTimeout)
 	})
 }
